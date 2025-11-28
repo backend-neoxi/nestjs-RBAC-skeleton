@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:14-alpine
+    container_name: novera_postgres
+    restart: unless-stopped
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: novera_dashboard
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - novera_network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: novera_app
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_DATABASE: novera_dashboard
+      JWT_SECRET: ${JWT_SECRET:-change-this-secret-key}
+      JWT_EXPIRATION: 7d
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-this-refresh-secret-key}
+      JWT_REFRESH_EXPIRATION: 30d
+    depends_on:
+      - postgres
+    networks:
+      - novera_network
+
+volumes:
+  postgres_data:
+
+networks:
+  novera_network:
+    driver: bridge
