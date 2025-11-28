@@ -1,0 +1,78 @@
+. "$(dirname -- "$0")/_/husky.sh"
+
+# Allowed emails
+ALLOWED_EMAILS=(
+  "backend.neoxi@gmail.com"
+  "frontend.neoxi@gmail.com"
+  "martin@neatcodes.com"
+)
+
+# Get the committer email
+COMMITTER_EMAIL=$(git config user.email)
+
+# Check if email is in allowed list
+EMAIL_ALLOWED=false
+for email in "${ALLOWED_EMAILS[@]}"; do
+  if [ "$COMMITTER_EMAIL" = "$email" ]; then
+    EMAIL_ALLOWED=true
+    break
+  fi
+done
+
+if [ "$EMAIL_ALLOWED" = false ]; then
+  echo ""
+  echo "❌ ERROR: Commit rejected!"
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  echo "Your email ($COMMITTER_EMAIL) is not authorized to commit."
+  echo ""
+  echo "Allowed emails:"
+  for email in "${ALLOWED_EMAILS[@]}"; do
+    echo "  • $email"
+  done
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  echo ""
+  echo "To update your git email, run:"
+  echo "  git config user.email \"your-allowed-email@example.com\""
+  echo ""
+  exit 1
+fi
+
+# Check for Persian characters in staged files
+echo "🔍 Checking for Persian characters..."
+PERSIAN_PATTERN='[آ-ی]'
+
+# Get list of staged files (excluding deletions)
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACM)
+
+if [ -n "$STAGED_FILES" ]; then
+  # Check each file for Persian characters
+  for FILE in $STAGED_FILES; do
+    if [ -f "$FILE" ]; then
+      # Skip binary files and common non-text files
+      if ! file "$FILE" | grep -qE 'text|JSON|empty'; then
+        continue
+      fi
+      
+      # Check for Persian characters
+      if grep -qP "$PERSIAN_PATTERN" "$FILE" 2>/dev/null || grep -q '[آ-ی]' "$FILE" 2>/dev/null; then
+        echo ""
+        echo "❌ ERROR: Persian characters detected!"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "File: $FILE"
+        echo ""
+        echo "Persian/Farsi characters are not allowed in the codebase."
+        echo "Please remove them and try again."
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo ""
+        exit 1
+      fi
+    fi
+  done
+fi
+
+echo "✅ Email and character validation passed"
+echo ""
+
+# Run lint-staged
+echo "🔧 Running lint-staged (ESLint + Prettier)..."
+npx lint-staged
